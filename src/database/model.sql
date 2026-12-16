@@ -11,6 +11,21 @@ CREATE TABLE usuarios (
     UNIQUE KEY uk_usuarios_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE sessoes (
+    id          CHAR(36)     NOT NULL,
+    Usuario_id  BIGINT       NOT NULL,
+    expira_em   DATETIME(3)  NOT NULL,
+    criado_em   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    ip_address  VARCHAR(45)  NULL,
+    user_agent  VARCHAR(500) NULL,
+    PRIMARY KEY (id),
+    KEY idx_sessoes_usuario (Usuario_id),
+    KEY idx_sessoes_expira_em (expira_em),
+    CONSTRAINT fk_sessoes_usuario
+        FOREIGN KEY (Usuario_id) REFERENCES usuarios (id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE espacos_trabalho (
     id                    BIGINT       NOT NULL AUTO_INCREMENT,
     nome                  VARCHAR(150) NOT NULL,

@@ -10,7 +10,7 @@ const nextConfig = {
     ignoreBuildErrors: false,
     tsconfigPath: 'tsconfig.json',
   },
-  allowedDevOrigins: ['192.168.100.35'],
+  allowedDevOrigins: ['192.168.100.35', '192.168.0.113'],
 }
 
 module.exports = nextConfig

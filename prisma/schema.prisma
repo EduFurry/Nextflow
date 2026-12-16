@@ -139,6 +139,23 @@ model registros_relacionamentos {
   @@index([Registro_origem_id], map: "idx_relacionamentos_origem")
 }
 
+model sessoes {
+  id          String   @id @default(uuid()) @db.Char(36)
+  Usuario_id BigInt
+
+  expira_em   DateTime @db.DateTime(3)
+  criado_em   DateTime @default(now()) @db.DateTime(3)
+
+  ip_address  String?  @db.VarChar(45)
+  user_agent  String?  @db.VarChar(500)
+
+  usuario usuarios @relation(fields: [Usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([Usuario_id])
+  @@index([expira_em])
+  @@map("sessoes")
+}
+
 model usuarios {
   id                                                   BigInt             @id @default(autoincrement())
   nome                                                 String             @db.VarChar(150)
@@ -150,4 +167,5 @@ model usuarios {
   membros_espaco                                       membros_espaco[]
   registros_registros_Usuario_atualizador_idTousuarios registros[]        @relation("registros_Usuario_atualizador_idTousuarios")
   registros_registros_Usuario_criador_idTousuarios     registros[]        @relation("registros_Usuario_criador_idTousuarios")
+  sessoes sessoes[]
 }

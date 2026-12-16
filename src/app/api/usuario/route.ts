@@ -1,24 +1,34 @@
-import { hash_padrao } from "@/lib/argon";
+import { hash_padrao, verificarSenha } from "@/lib/argon";
 import { serializarJson } from "@/lib/helpers";
 import { prisma } from "@/lib/prisma"
+import { createSession } from "@/lib/session";
+import { redirect } from "next/navigation";
 
-export async function GET() {
-  return Response.json({ message: 'Hello World' })
+export async function GET() { //Função apenas para criar usuario de teste
+  const usuario = await prisma.usuarios.create({
+    data: {
+      nome: "Eduardo",
+      email: "edu@gmail.com",
+      senha_hash: await hash_padrao("Edu")
+    }
+  })
+
+  return Response.json({ message: 'deu certo', user: serializarJson(usuario) })
 }
 
 export async function POST(request: Request) {
   const body = await request.json();
-  console.log('Recebido:', body);
 
-  const usuario = await prisma.usuarios.create({
-    data: {
-      nome: body.nome,
-      email: body.email,
-      senha_hash: await hash_padrao("awdaadq3e3dr3dr3")
-    }
+  
+  const user = await prisma.usuarios.findUnique({
+    where: { email: body.email.trim() }
   })
+  
+  if (!user) return Response.json({ erro: "Email ou senha invalida" }, { status: 401 });
 
-  console.log(serializarJson(usuario))
+  if (!(await verificarSenha(body.senha, user.senha_hash))) return Response.json({ erro: "Email ou senha invalida Senha" }, { status: 401 });
+  
+  await createSession(user.id);
 
-  return Response.json({ message: 'deu certo', user: serializarJson(usuario) })
+  redirect("/dashboard");
 }
