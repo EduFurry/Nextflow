@@ -1,0 +1,13 @@
+{
+  "printWidth": 160,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "jsxSingleQuote": false,
+  "trailingComma": "es5",
+  "bracketSpacing": true,
+  "objectWrap": "collapse",
+  "bracketSameLine": true,
+  "plugins": ["prettier-plugin-tailwindcss", "@sroussey/prettier-plugin-organize-imports"]
+}
