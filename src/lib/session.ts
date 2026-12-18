@@ -6,19 +6,25 @@ import { cookies } from 'next/headers';
 import { randomUUID } from 'node:crypto';
 
 const secret = process.env.SESSION_SECRET;
+const COOKIE_NAME = process.env.COOKIE_NAME;
+const SESSION_DURATION = Number(process.env.SESSION_DURATION);
 
-if (!secret) throw new Error('secret não foi configurada.');
+if (!secret) throw new Error('SESSION_SECRET não foi configurada.');
+if (!COOKIE_NAME) throw new Error('COOKIE_NAME não foi configurada.');
+if (!Number.isInteger(SESSION_DURATION) || SESSION_DURATION <= 0)
+  throw new Error('SESSION_DURATION deve ser um número inteiro positivo, em milissegundos.');
 
 const encodedKey = new TextEncoder().encode(secret);
 
 /**
- * Assina um JWT (HS256) com o `sessionId` no payload. Expira em 7 dias.
+ * Assina um JWT (HS256) com o `sessionId` no payload.
  *
  * @param sessionId - ID da sessão a ser embutido no token.
+ * @param expiresAt - Momento de expiração do token (o mesmo da sessão e do cookie).
  * @returns JWT assinado.
  */
-async function encrypt(sessionId: string) {
-  return new SignJWT({ sessionId }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('7d').sign(encodedKey);
+async function encrypt(sessionId: string, expiresAt: Date) {
+  return new SignJWT({ sessionId }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime(expiresAt).sign(encodedKey);
 }
 
 /**
@@ -41,20 +47,21 @@ async function decrypt(token: string) {
 
 /**
  * Cria uma sessão para o usuário: persiste no banco, gera o JWT e
- * grava o cookie `httpOnly` no cliente.
+ * grava o cookie `httpOnly` no cliente. Banco, token e cookie usam
+ * a mesma expiração, definida por `SESSION_DURATION`.
  *
  * @param userId - ID do usuário dono da sessão.
  */
 export async function createSession(userId: bigint) {
-  const expiresAt = new Date(Date.now() + Number(process.env.SESSION_DURATION));
+  const expiresAt = new Date(Date.now() + SESSION_DURATION);
   const sessionId = randomUUID();
 
   await prisma.sessoes.create({ data: { id: sessionId, Usuario_id: userId, expira_em: expiresAt } });
 
-  const token = await encrypt(sessionId);
+  const token = await encrypt(sessionId, expiresAt);
   const cookieStore = await cookies();
 
-  cookieStore.set(process.env.COOKIE_NAME, token, {
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     expires: expiresAt,
@@ -71,7 +78,7 @@ export async function createSession(userId: bigint) {
  */
 export async function getSession() {
   const cookieStore = await cookies();
-  const token = cookieStore.get(process.env.COOKIE_NAME)?.value;
+  const token = cookieStore.get(COOKIE_NAME)?.value;
 
   if (!token) return null;
 
@@ -93,15 +100,13 @@ export async function getSession() {
  */
 export async function deleteSession() {
   const cookieStore = await cookies();
-  const token = cookieStore.get(process.env.COOKIE_NAME)?.value;
+  const token = cookieStore.get(COOKIE_NAME)?.value;
 
   if (token) {
     const sessionId = await decrypt(token);
 
-    if (sessionId) {
-      await prisma.sessoes.deleteMany({ where: { id: sessionId } });
-    }
+    if (sessionId) await prisma.sessoes.deleteMany({ where: { id: sessionId } });
   }
 
-  cookieStore.delete(process.env.COOKIE_NAME);
+  cookieStore.delete(COOKIE_NAME);
 }

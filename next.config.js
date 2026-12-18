@@ -5,7 +5,7 @@ const nextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   typescript: { ignoreBuildErrors: false, tsconfigPath: 'tsconfig.json' },
-  allowedDevOrigins: ['192.168.100.35', '192.168.0.113'],
+  allowedDevOrigins: ['192.168.0.*'],
 };
 
 module.exports = nextConfig;

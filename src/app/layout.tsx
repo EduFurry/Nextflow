@@ -1,3 +1,4 @@
+import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils_shadcn';
 import type { Metadata } from 'next';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
@@ -13,12 +14,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-br" className={cn('font-sans', geist.variable)} suppressHydrationWarning>
       <body>
         <NextThemesProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <main className="bg-background relative flex min-h-svh items-center justify-center overflow-hidden px-4 py-10">
-            {/* Elementos decorativos */}
-            <div className="bg-muted/70 pointer-events-none absolute -top-40 -left-40 size-96 rounded-full blur-3xl" />
-            <div className="bg-muted/70 pointer-events-none absolute -right-40 -bottom-40 size-96 rounded-full blur-3xl" />
-            {children}
-          </main>
+          {children}
+          <Toaster richColors position="top-right" />
         </NextThemesProvider>
       </body>
     </html>

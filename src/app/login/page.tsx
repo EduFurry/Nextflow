@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { SubmitEvent } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function Page() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
+  const router = useRouter();
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -25,13 +27,16 @@ export default function Page() {
         body: JSON.stringify({ email: formData.get('email'), senha: formData.get('senha') }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || 'Erro ao realizar login.');
+        const data = await response.json().catch(() => null);
+        toast.error(data?.erro ?? 'Não foi possível entrar. Tente novamente.');
+        return;
       }
-    } catch (error) {
-      console.error(error);
+
+      router.replace('/dashboard');
+      router.refresh();
+    } catch {
+      toast.error('Falha de conexão. Verifique sua internet e tente novamente.');
     } finally {
       setCarregando(false);
     }
@@ -67,13 +72,7 @@ export default function Page() {
 
             {/* Senha */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="senha">Senha</Label>
-
-                <Link href="/recuperar-senha" className="text-muted-foreground hover:text-primary text-xs transition-colors">
-                  Esqueceu a senha?
-                </Link>
-              </div>
+              <Label htmlFor="senha">Senha</Label>
 
               <div className="relative">
                 <Input
@@ -111,14 +110,6 @@ export default function Page() {
                 </>
               )}
             </Button>
-
-            {/* Cadastro */}
-            <div className="text-muted-foreground pt-2 text-center text-sm">
-              Ainda não tem uma conta?{' '}
-              <Link href="/cadastro" className="text-foreground font-medium underline-offset-4 hover:underline">
-                Criar conta
-              </Link>
-            </div>
           </form>
         </div>
 
