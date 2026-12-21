@@ -6,7 +6,9 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, Sid
 import Link from 'next/link';
 import * as React from 'react';
 
-export function AppSidebar({ user, ...props }: React.ComponentProps<typeof Sidebar> & { user: { name: string; email: string } }) {
+type Props = React.ComponentProps<typeof Sidebar> & { user: { name: string; email: string }; areas: { id: string; nome: string }[] };
+
+export function AppSidebar({ user, areas, ...props }: Props) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -22,7 +24,7 @@ export function AppSidebar({ user, ...props }: React.ComponentProps<typeof Sideb
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain />
+        <NavMain areas={areas} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "dev": "next dev -H 0.0.0.0 --port 5500",
+    "dev": "next dev -H 0.0.0.0 -p 5500 --experimental-https --experimental-https-key ./192.168.100.35+2-key.pem --experimental-https-cert ./192.168.100.35+2.pem",
     "build": "next build",
     "start": "next start",
     "format": "prettier . --write"

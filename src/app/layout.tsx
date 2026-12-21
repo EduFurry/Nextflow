@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Fluxora', description: 'Plataforma d
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-br" className={cn('font-sans', geist.variable)} suppressHydrationWarning>
-      <body>
+      <body suppressHydrationWarning>
         <NextThemesProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
           <Toaster richColors position="top-right" />

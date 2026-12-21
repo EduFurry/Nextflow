@@ -1,29 +1,58 @@
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/components/ui/breadcrumb';
-import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger } from '@/components/ui/sidebar';
+import { AreaCard } from '@/components/areas/area-card';
+import { NovaAreaDialog } from '@/components/areas/nova-area-dialog';
+import { PageHeader } from '@/components/page-header';
 import { requireSession } from '@/lib/dal';
+import { formatarData } from '@/lib/helpers';
+import { prisma } from '@/lib/prisma';
+import { FolderOpenIcon } from 'lucide-react';
 
 export default async function Page() {
   // A checagem no layout não basta sozinha: cada página valida a sessão também.
-  await requireSession();
+  const usuario = await requireSession();
+
+  const areas = await prisma.espacos_trabalho.findMany({
+    where: { Usuario_criador_id: usuario.id },
+    orderBy: { nome: 'asc' },
+    select: { id: true, nome: true, criado_em: true, _count: { select: { entidades: true, membros_espaco: true } } },
+  });
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbPage>Visão geral</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
+      <PageHeader trilha={[{ titulo: 'Minhas áreas' }]} />
+      <div className="flex flex-1 flex-col gap-6 p-4 pt-0 md:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Minhas áreas</h1>
+            <p className="text-muted-foreground text-sm">Suas áreas de trabalho particulares e as que você compartilhou.</p>
+          </div>
+          {areas.length > 0 && <NovaAreaDialog />}
         </div>
-      </header>
-      <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-        <div className="text-muted-foreground flex flex-1 items-center justify-center rounded-xl border border-dashed p-8 text-sm">Nada por aqui ainda.</div>
+
+        {areas.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-10 text-center">
+            <FolderOpenIcon className="text-muted-foreground size-10" />
+            <div className="space-y-1">
+              <p className="font-medium">Você ainda não tem áreas de trabalho</p>
+              <p className="text-muted-foreground max-w-sm text-sm">
+                Crie uma área para organizar suas entidades e formulários, como Clientes, Produtos ou Vendas.
+              </p>
+            </div>
+            <NovaAreaDialog />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+            {areas.map((area) => (
+              <AreaCard
+                key={area.id}
+                id={area.id}
+                nome={area.nome}
+                totalEntidades={area._count.entidades}
+                compartilhada={area._count.membros_espaco > 0}
+                detalhe={formatarData(area.criado_em)}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

@@ -11,8 +11,7 @@ const SESSION_DURATION = Number(process.env.SESSION_DURATION);
 
 if (!secret) throw new Error('SESSION_SECRET não foi configurada.');
 if (!COOKIE_NAME) throw new Error('COOKIE_NAME não foi configurada.');
-if (!Number.isInteger(SESSION_DURATION) || SESSION_DURATION <= 0)
-  throw new Error('SESSION_DURATION deve ser um número inteiro positivo, em milissegundos.');
+if (!Number.isInteger(SESSION_DURATION) || SESSION_DURATION <= 0) throw new Error('SESSION_DURATION deve ser um número inteiro positivo, em milissegundos.');
 
 const encodedKey = new TextEncoder().encode(secret);
 
@@ -61,13 +60,7 @@ export async function createSession(userId: bigint) {
   const token = await encrypt(sessionId, expiresAt);
   const cookieStore = await cookies();
 
-  cookieStore.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    expires: expiresAt,
-    sameSite: 'lax',
-    path: '/',
-  });
+  cookieStore.set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', expires: expiresAt, sameSite: 'lax', path: '/' });
 }
 
 /**
