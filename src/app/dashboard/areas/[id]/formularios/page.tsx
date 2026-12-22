@@ -31,6 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         nome: true,
         descricao: true,
         criado_em: true,
+        Entidade_id: true,
         entidades: { select: { nome: true } },
         _count: { select: { campos_formulario: true } },
       },
@@ -102,7 +103,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   {formularios.map((formulario) => (
                     <TableRow key={formulario.id}>
                       <TableCell className="max-w-xs">
-                        <p className="truncate font-medium">{formulario.nome}</p>
+                        <Link
+                          href={`/dashboard/areas/${areaId}/entidades/${formulario.Entidade_id}?formulario=${formulario.id}`}
+                          className="block truncate font-medium hover:underline"
+                          title="Abrir para preencher">
+                          {formulario.nome}
+                        </Link>
                         {formulario.descricao && <p className="text-muted-foreground truncate text-xs">{formulario.descricao}</p>}
                       </TableCell>
                       <TableCell>{formulario.entidades.nome}</TableCell>

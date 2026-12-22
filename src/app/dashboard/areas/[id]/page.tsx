@@ -1,11 +1,9 @@
 import { AreaCabecalho } from '@/components/areas/area-cabecalho';
+import { EntidadeCard } from '@/components/entidades/entidade-card';
 import { PageHeader } from '@/components/page-header';
-import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { papelNaArea } from '@/lib/acesso';
 import { requireSession } from '@/lib/dal';
-import { formatarData } from '@/lib/helpers';
 import { prisma } from '@/lib/prisma';
 import { parseId } from '@/lib/schemas/comum';
 import { DatabaseIcon, PlusIcon } from 'lucide-react';
@@ -34,8 +32,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           id: true,
           nome: true,
           descricao: true,
-          criado_em: true,
           campos: { orderBy: { ordem: 'asc' }, select: { entidade_destino: { select: { nome: true } } } },
+          _count: { select: { registros: { where: { excluido_em: null } } } },
         },
       },
     },
@@ -81,46 +79,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 Nova entidade
               </Link>
             )}
-            <div className="rounded-xl border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Nome</TableHead>
-                    <TableHead className="text-right">Campos</TableHead>
-                    <TableHead className="hidden md:table-cell">Relaciona com</TableHead>
-                    <TableHead className="hidden sm:table-cell">Criada em</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {area.entidades.map((entidade) => {
-                    const relacionadas = [...new Set(entidade.campos.flatMap((campo) => (campo.entidade_destino ? [campo.entidade_destino.nome] : [])))];
-
-                    return (
-                      <TableRow key={entidade.id}>
-                        <TableCell className="max-w-xs">
-                          <p className="truncate font-medium">{entidade.nome}</p>
-                          {entidade.descricao && <p className="text-muted-foreground truncate text-xs">{entidade.descricao}</p>}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{entidade.campos.length}</TableCell>
-                        <TableCell className="hidden md:table-cell">
-                          {relacionadas.length ? (
-                            <div className="flex flex-wrap gap-1">
-                              {relacionadas.map((nome) => (
-                                <Badge key={nome} variant="outline">
-                                  {nome}
-                                </Badge>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground hidden sm:table-cell">{formatarData(entidade.criado_em)}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {area.entidades.map((entidade) => (
+                <EntidadeCard
+                  key={entidade.id}
+                  href={`/dashboard/areas/${areaId}/entidades/${entidade.id}`}
+                  nome={entidade.nome}
+                  descricao={entidade.descricao}
+                  totalRegistros={entidade._count.registros}
+                  totalCampos={entidade.campos.length}
+                  relacionadas={[...new Set(entidade.campos.flatMap((campo) => (campo.entidade_destino ? [campo.entidade_destino.nome] : [])))]}
+                />
+              ))}
             </div>
           </div>
         )}

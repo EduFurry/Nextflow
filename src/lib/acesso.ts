@@ -27,6 +27,24 @@ export async function papelNaArea(areaId: bigint, usuarioId: bigint): Promise<Pa
   return area.membros_espaco[0]?.permissao ?? null;
 }
 
+/**
+ * Papel do usuário na área da entidade, junto com o ID da área.
+ *
+ * @returns `null` se a entidade não existir ou o usuário não tiver acesso.
+ */
+export async function papelNaEntidade(entidadeId: bigint, usuarioId: bigint) {
+  const entidade = await prisma.entidades.findUnique({ where: { id: entidadeId }, select: { Espaco_trabalho_id: true } });
+
+  if (!entidade) return null;
+
+  const papel = await papelNaArea(entidade.Espaco_trabalho_id, usuarioId);
+
+  return papel ? { papel, areaId: entidade.Espaco_trabalho_id } : null;
+}
+
+/** Dono e membros com permissão de edição criam, editam e excluem registros. */
+export const podeEditarRegistros = (papel: PapelArea) => papel !== 'leitura';
+
 /** Áreas das quais o usuário é dono, para a navegação. */
 export async function areasDoUsuario(usuarioId: bigint) {
   return prisma.espacos_trabalho.findMany({ where: { Usuario_criador_id: usuarioId }, orderBy: { nome: 'asc' }, select: { id: true, nome: true } });
