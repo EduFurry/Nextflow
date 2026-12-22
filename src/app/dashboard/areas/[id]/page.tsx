@@ -1,3 +1,4 @@
+import { AreaCabecalho } from '@/components/areas/area-cabecalho';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -52,22 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         ]}
       />
       <div className="flex flex-1 flex-col gap-6 p-4 pt-0 md:px-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{area.nome}</h1>
-            {area.descricao && <p className="text-muted-foreground text-sm">{area.descricao}</p>}
-          </div>
-          {!dono && <Badge variant="secondary">{papel === 'edicao' ? 'Pode editar' : 'Pode ver'}</Badge>}
-        </div>
-
-        <nav className="flex gap-1 border-b" aria-label="Seções da área">
-          <span className="border-primary -mb-px border-b-2 px-3 py-2 text-sm font-medium" aria-current="page">
-            Entidades
-          </span>
-          <span className="text-muted-foreground px-3 py-2 text-sm" title="Em breve">
-            Formulários
-          </span>
-        </nav>
+        <AreaCabecalho areaId={areaId} nome={area.nome} descricao={area.descricao} papel={papel} abaAtiva="entidades" />
 
         {area.entidades.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-10 text-center">

@@ -42,13 +42,17 @@ model campos_formulario {
   visivel           Boolean         @default(true)
   editavel          Boolean         @default(true)
   obrigatorio       Boolean?
+  /// Linha do layout (0 = primeira) e ordem do campo dentro da linha.
+  linha             Int             @default(0)
   ordem             Int             @default(0)
+  /// Largura em colunas de uma grade de 12 (3 = 1/4, 6 = 1/2, 12 = linha inteira).
+  largura           Int             @default(12)
   formularios       formularios     @relation(fields: [Formulario_id], references: [id], onDelete: Cascade, map: "fk_campos_formulario")
   campos_entidade   campos_entidade @relation(fields: [Campo_entidade_id], references: [id], onDelete: Cascade, map: "fk_campos_formulario_campo")
 
   @@unique([Formulario_id, Campo_entidade_id], map: "uk_campos_formulario")
   @@index([Campo_entidade_id], map: "idx_campos_formulario_campo")
-  @@index([Formulario_id, ordem], map: "idx_campos_formulario_ordem")
+  @@index([Formulario_id, linha, ordem], map: "idx_campos_formulario_ordem")
 }
 
 model entidades {
@@ -91,6 +95,8 @@ model formularios {
   descricao                    String?                        @db.Text
   configuracao                 String?                        @db.LongText
   Usuario_criador_id           BigInt
+  criado_em                    DateTime                       @default(now()) @db.DateTime(3)
+  atualizado_em                DateTime                       @updatedAt @db.DateTime(3)
   campos_formulario            campos_formulario[]
   compartilhamentos_formulario compartilhamentos_formulario[]
   usuarios                     usuarios                       @relation(fields: [Usuario_criador_id], references: [id], map: "fk_formularios_criador")
