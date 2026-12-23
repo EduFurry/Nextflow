@@ -12,7 +12,9 @@ model campos_entidade {
   Entidade_id               BigInt
   Entidade_destino_id       BigInt?
   nome                      String                      @db.VarChar(150)
-  chave                     String                      @db.VarChar(100)
+  /// Identidade do campo: UUID gerado na criação, imutável e único no banco inteiro.
+  /// É a chave do valor em `registros.dados`. Nunca é derivada do nome nem reaproveitada.
+  chave                     String                      @unique(map: "uk_campos_entidade_chave") @db.Char(36)
   tipo                      String                      @db.VarChar(50)
   descricao                 String?                     @db.Text
   configuracao              String?                     @db.LongText
@@ -21,12 +23,15 @@ model campos_entidade {
   unico                     Boolean                     @default(false)
   indexado                  Boolean                     @default(false)
   ordem                     Int                         @default(0)
+  /// Campo excluído = oculto: some das telas e formulários, mas a definição, a chave
+  /// e os valores nos registros são preservados (permite restaurar no futuro).
+  excluido_em               DateTime?                   @db.DateTime(3)
   entidade                  entidades                   @relation("campos_entidade_Entidade_idToentidades", fields: [Entidade_id], references: [id], onDelete: Cascade, map: "fk_campos_entidade")
-  entidade_destino          entidades?                  @relation("campos_entidade_Entidade_destino_idToentidades", fields: [Entidade_destino_id], references: [id], map: "fk_campos_entidade_destino")
+  /// RESTRICT: o banco não deixa excluir uma entidade enquanto um campo apontar para ela.
+  entidade_destino          entidades?                  @relation("campos_entidade_Entidade_destino_idToentidades", fields: [Entidade_destino_id], references: [id], onDelete: Restrict, map: "fk_campos_entidade_destino")
   campos_formulario         campos_formulario[]
   registros_relacionamentos registros_relacionamentos[]
 
-  @@unique([Entidade_id, chave], map: "uk_campos_entidade_chave")
   @@index([Entidade_destino_id], map: "idx_campos_entidade_destino")
   @@index([Entidade_id, ordem], map: "idx_campos_entidade_ordem")
 }
@@ -127,7 +132,6 @@ model registros {
   Usuario_atualizador_id                                                             BigInt
   criado_em                                                                          DateTime                    @default(now()) @db.DateTime(3)
   atualizado_em                                                                      DateTime                    @updatedAt @db.DateTime(3)
-  excluido_em                                                                        DateTime?                   @db.DateTime(3)
   usuarios_registros_Usuario_atualizador_idTousuarios                                usuarios                    @relation("registros_Usuario_atualizador_idTousuarios", fields: [Usuario_atualizador_id], references: [id], map: "fk_registros_atualizador")
   usuarios_registros_Usuario_criador_idTousuarios                                    usuarios                    @relation("registros_Usuario_criador_idTousuarios", fields: [Usuario_criador_id], references: [id], map: "fk_registros_criador")
   entidades                                                                          entidades                   @relation(fields: [Entidade_id], references: [id], onDelete: Cascade, map: "fk_registros_entidade")
@@ -146,7 +150,8 @@ model registros_relacionamentos {
   Registro_destino_id                                                BigInt
   ordem                                                              Int             @default(0)
   campos_entidade                                                    campos_entidade @relation(fields: [Campo_entidade_id], references: [id], onDelete: Cascade, map: "fk_relacionamentos_campo")
-  registros_registros_relacionamentos_Registro_destino_idToregistros registros       @relation("registros_relacionamentos_Registro_destino_idToregistros", fields: [Registro_destino_id], references: [id], onDelete: Cascade, map: "fk_relacionamentos_destino")
+  /// RESTRICT: o banco não deixa excluir um registro enquanto houver vínculo apontando para ele.
+  registros_registros_relacionamentos_Registro_destino_idToregistros registros       @relation("registros_relacionamentos_Registro_destino_idToregistros", fields: [Registro_destino_id], references: [id], onDelete: Restrict, map: "fk_relacionamentos_destino")
   registros_registros_relacionamentos_Registro_origem_idToregistros  registros       @relation("registros_relacionamentos_Registro_origem_idToregistros", fields: [Registro_origem_id], references: [id], onDelete: Cascade, map: "fk_relacionamentos_origem")
 
   @@unique([Campo_entidade_id, Registro_origem_id, Registro_destino_id], map: "uk_relacionamentos")

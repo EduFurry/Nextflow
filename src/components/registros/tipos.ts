@@ -18,7 +18,7 @@ export type LayoutPreenchimento = { id: string | null; nome: string; descricao: 
 
 export type ColunaTabela = { chave: string; nome: string; tipo: TipoCampo };
 
-export type RelacionamentoTabela = { id: string; rotulo: string; excluido: boolean };
+export type RelacionamentoTabela = { id: string; rotulo: string };
 
 export type RegistroTabela = {
   id: string;

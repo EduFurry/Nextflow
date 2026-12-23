@@ -3,6 +3,7 @@ import 'server-only';
 import type { Prisma } from '@/../prisma/prisma/client';
 import type { CampoPreenchimento, LayoutPreenchimento, Opcao, RegistroTabela } from '@/components/registros/tipos';
 import { formatarDataHora } from '@/lib/helpers';
+import type { Banco } from '@/lib/integridade';
 import { prisma } from '@/lib/prisma';
 import type { TipoCampo } from '@/lib/schemas/entidades';
 import { COLUNAS_GRADE, type Largura } from '@/lib/schemas/formularios';
@@ -33,10 +34,10 @@ export function lerDados(texto: string): Record<string, unknown> {
   }
 }
 
-/** Campos da entidade, na ordem definida pelo dono. */
-export async function camposDaEntidade(entidadeId: bigint): Promise<CampoEntidade[]> {
-  const campos = await prisma.campos_entidade.findMany({
-    where: { Entidade_id: entidadeId },
+/** Campos visíveis da entidade (os excluídos ficam ocultos), na ordem definida pelo dono. */
+export async function camposDaEntidade(entidadeId: bigint, db: Banco = prisma): Promise<CampoEntidade[]> {
+  const campos = await db.campos_entidade.findMany({
+    where: { Entidade_id: entidadeId, excluido_em: null },
     orderBy: [{ ordem: 'asc' }, { id: 'asc' }],
     select: { id: true, chave: true, nome: true, tipo: true, obrigatorio: true, Entidade_destino_id: true, entidade_destino: { select: { nome: true } } },
   });
@@ -152,10 +153,10 @@ export async function layoutsDaEntidade(entidadeId: bigint, campos: CampoEntidad
  *
  * @returns `null` se o formulário não existir ou não for da entidade.
  */
-export async function layoutDoPreenchimento(entidadeId: bigint, formularioId: bigint | null, campos: CampoEntidade[]) {
-  if (!formularioId) return (await prisma.formularios.count({ where: { Entidade_id: entidadeId } })) ? null : layoutPadrao(campos);
+export async function layoutDoPreenchimento(entidadeId: bigint, formularioId: bigint | null, campos: CampoEntidade[], db: Banco = prisma) {
+  if (!formularioId) return (await db.formularios.count({ where: { Entidade_id: entidadeId } })) ? null : layoutPadrao(campos);
 
-  const formulario = await prisma.formularios.findFirst({ where: { id: formularioId, Entidade_id: entidadeId }, select: selecaoFormulario });
+  const formulario = await db.formularios.findFirst({ where: { id: formularioId, Entidade_id: entidadeId }, select: selecaoFormulario });
 
   return formulario ? montarLayout(formulario, campos) : null;
 }
@@ -168,7 +169,7 @@ export async function chavesDeExibicao(entidadeIds: bigint[]): Promise<Map<bigin
   if (!entidadeIds.length) return new Map();
 
   const campos = await prisma.campos_entidade.findMany({
-    where: { Entidade_id: { in: entidadeIds }, tipo: { not: 'relacionamento' } },
+    where: { Entidade_id: { in: entidadeIds }, tipo: { not: 'relacionamento' }, excluido_em: null },
     orderBy: [{ ordem: 'asc' }, { id: 'asc' }],
     select: { Entidade_id: true, chave: true, tipo: true },
   });
@@ -186,12 +187,12 @@ function rotuloDoRegistro(id: bigint, dados: string, chave: string | undefined) 
   return valor === null || valor === undefined || valor === '' ? `Registro #${id}` : String(valor);
 }
 
-/** Opções das listas de relacionamento, por entidade de destino (registros não excluídos). */
+/** Opções das listas de relacionamento, por entidade de destino. */
 export async function opcoesDeRelacionamento(destinoIds: bigint[], chaves: Map<bigint, string>): Promise<Record<string, Opcao[]>> {
   const listas = await Promise.all(
     destinoIds.map(async (destinoId) => {
       const registros = await prisma.registros.findMany({
-        where: { Entidade_id: destinoId, excluido_em: null },
+        where: { Entidade_id: destinoId },
         orderBy: { id: 'desc' },
         take: LIMITE_OPCOES,
         select: { id: true, dados: true },
@@ -207,9 +208,9 @@ export async function opcoesDeRelacionamento(destinoIds: bigint[], chaves: Map<b
   return Object.fromEntries(listas);
 }
 
-/** Uma página de registros (não excluídos) da entidade, do mais recente ao mais antigo. */
+/** Uma página de registros da entidade, do mais recente ao mais antigo. */
 export async function paginaDeRegistros(entidadeId: bigint, campos: CampoEntidade[], chaves: Map<bigint, string>, paginaSolicitada: number) {
-  const where = { Entidade_id: entidadeId, excluido_em: null };
+  const where = { Entidade_id: entidadeId };
   const total = await prisma.registros.count({ where });
   const totalPaginas = Math.max(1, Math.ceil(total / REGISTROS_POR_PAGINA));
   const pagina = Math.min(Math.max(1, paginaSolicitada), totalPaginas);
@@ -228,7 +229,7 @@ export async function paginaDeRegistros(entidadeId: bigint, campos: CampoEntidad
         select: {
           Campo_entidade_id: true,
           Registro_destino_id: true,
-          registros_registros_relacionamentos_Registro_destino_idToregistros: { select: { Entidade_id: true, dados: true, excluido_em: true } },
+          registros_registros_relacionamentos_Registro_destino_idToregistros: { select: { Entidade_id: true, dados: true } },
         },
       },
     },
@@ -248,7 +249,6 @@ export async function paginaDeRegistros(entidadeId: bigint, campos: CampoEntidad
       relacionamentos[chave] = {
         id: vinculo.Registro_destino_id.toString(),
         rotulo: rotuloDoRegistro(vinculo.Registro_destino_id, destino.dados, chaves.get(destino.Entidade_id)),
-        excluido: destino.excluido_em !== null,
       };
     }
 

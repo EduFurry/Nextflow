@@ -1,7 +1,7 @@
 'use client';
 
 import { criarRegistro, editarRegistro, excluirRegistro, type ResultadoRegistro } from '@/app/actions/registros';
-import type { CampoPreenchimento, ColunaTabela, LayoutPreenchimento, Opcao, RegistroTabela } from '@/components/registros/tipos';
+import type { CampoPreenchimento, ColunaTabela, LayoutPreenchimento, Opcao, RegistroTabela, RelacionamentoTabela } from '@/components/registros/tipos';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -306,7 +306,7 @@ function CampoEntrada({
   valor: ValorEntrada;
   erro?: string;
   opcoes: Opcao[];
-  rotuloAtual?: { id: string; rotulo: string; excluido: boolean };
+  rotuloAtual?: RelacionamentoTabela;
   desabilitado: boolean;
   aoAlterar: (valor: ValorEntrada) => void;
 }) {
@@ -345,14 +345,11 @@ function CampoEntrada({
           </label>
         );
       case 'relacionamento': {
-        // O registro atual pode não estar na lista (excluído ou além do limite de opções).
+        // O registro atual pode não estar na lista (além do limite de opções).
         const itens = [...opcoes];
 
         if (valor && !itens.some((opcao) => opcao.value === valor))
-          itens.unshift({
-            value: valor as string,
-            label: rotuloAtual ? `${rotuloAtual.rotulo}${rotuloAtual.excluido ? ' (excluído)' : ''}` : `Registro #${valor}`,
-          });
+          itens.unshift({ value: valor as string, label: rotuloAtual?.rotulo ?? `Registro #${valor}` });
 
         return (
           <Select items={itens} value={(valor as string) || null} onValueChange={(novo) => aoAlterar((novo as string | null) ?? '')} disabled={desabilitado}>
@@ -492,19 +489,9 @@ function TabelaRegistros({
 
                     return (
                       <TableCell key={coluna.chave} className={cn('max-w-64 truncate', coluna.tipo === 'numero' && 'text-right tabular-nums')}>
-                        {coluna.tipo === 'relacionamento' ? (
-                          relacionado ? (
-                            <span
-                              className={cn(relacionado.excluido && 'text-muted-foreground line-through')}
-                              title={relacionado.excluido ? 'Registro excluído' : undefined}>
-                              {relacionado.rotulo}
-                            </span>
-                          ) : (
-                            formatarCelula(coluna.tipo, null)
-                          )
-                        ) : (
-                          formatarCelula(coluna.tipo, registro.valores[coluna.chave])
-                        )}
+                        {coluna.tipo === 'relacionamento'
+                          ? (relacionado?.rotulo ?? formatarCelula(coluna.tipo, null))
+                          : formatarCelula(coluna.tipo, registro.valores[coluna.chave])}
                       </TableCell>
                     );
                   })}

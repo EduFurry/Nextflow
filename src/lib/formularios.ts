@@ -13,7 +13,11 @@ export async function entidadesParaConstrutor(areaId: bigint): Promise<EntidadeD
     select: {
       id: true,
       nome: true,
-      campos: { orderBy: { ordem: 'asc' }, select: { id: true, nome: true, tipo: true, obrigatorio: true, entidade_destino: { select: { nome: true } } } },
+      campos: {
+        where: { excluido_em: null },
+        orderBy: { ordem: 'asc' },
+        select: { id: true, nome: true, tipo: true, obrigatorio: true, entidade_destino: { select: { nome: true } } },
+      },
     },
   });
 
@@ -44,6 +48,8 @@ export async function formularioParaConstrutor(formularioId: bigint, areaId: big
       Entidade_id: true,
       entidades: { select: { Espaco_trabalho_id: true } },
       campos_formulario: {
+        // Campos ocultos não aparecem (ao ocultar, eles já saem dos formulários; isto é só uma garantia).
+        where: { campos_entidade: { excluido_em: null } },
         orderBy: [{ linha: 'asc' }, { ordem: 'asc' }],
         select: {
           Campo_entidade_id: true,

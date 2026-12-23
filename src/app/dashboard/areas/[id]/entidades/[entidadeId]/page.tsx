@@ -1,11 +1,14 @@
 import { PageHeader } from '@/components/page-header';
 import { TelaRegistros } from '@/components/registros/tela-registros';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { papelNaArea, podeEditarRegistros } from '@/lib/acesso';
 import { requireSession } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
 import { camposDaEntidade, chavesDeExibicao, layoutsDaEntidade, opcoesDeRelacionamento, paginaDeRegistros } from '@/lib/registros';
 import { parseId } from '@/lib/schemas/comum';
+import { Settings2Icon } from 'lucide-react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 type Props = { params: Promise<{ id: string; entidadeId: string }>; searchParams: Promise<{ pagina?: string; formulario?: string }> };
@@ -61,6 +64,12 @@ export default async function Page({ params, searchParams }: Props) {
             {entidade.descricao && <p className="text-muted-foreground text-sm">{entidade.descricao}</p>}
           </div>
           {!podeEditar && <Badge variant="secondary">Pode ver</Badge>}
+          {dono && (
+            <Link href={`/dashboard/areas/${areaId}/entidades/${entidadeId}/editar`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <Settings2Icon />
+              Editar entidade
+            </Link>
+          )}
         </div>
 
         <TelaRegistros

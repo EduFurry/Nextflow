@@ -1,7 +1,9 @@
 'use server';
 
+import type { Prisma } from '@/../prisma/prisma/client';
 import type { EstadoAcao } from '@/app/actions/areas';
 import { verifySession } from '@/lib/dal';
+import { conflitoDeConcorrencia, emTransacao, ErroIntegridade, MENSAGEM_CONFLITO, travarEntidade } from '@/lib/integridade';
 import { prisma } from '@/lib/prisma';
 import { parseId } from '@/lib/schemas/comum';
 import { formularioSchema, type FormularioValidado } from '@/lib/schemas/formularios';
@@ -14,6 +16,7 @@ type CampoDaEntidade = { id: bigint; nome: string; obrigatorio: boolean };
  * Regras do layout em relação à entidade:
  * - todos os campos precisam pertencer à entidade;
  * - campos obrigatórios na entidade precisam estar no formulário.
+ * Campos ocultos (excluídos) não fazem parte da entidade para o layout.
  */
 function validarCamposDoLayout(linhas: FormularioValidado['linhas'], campos: CampoDaEntidade[]): string | null {
   const camposDaEntidade = new Set(campos.map((campo) => campo.id.toString()));
@@ -47,11 +50,17 @@ function montarCamposFormulario(linhas: FormularioValidado['linhas'], campos: Ca
   );
 }
 
-const selecaoEntidade = {
-  Espaco_trabalho_id: true,
-  espacos_trabalho: { select: { Usuario_criador_id: true } },
-  campos: { select: { id: true, nome: true, obrigatorio: true } },
-} as const;
+const selecaoEntidade = { Espaco_trabalho_id: true, espacos_trabalho: { select: { Usuario_criador_id: true } } } as const;
+
+/**
+ * Campos visíveis da entidade, lidos dentro da transação com a entidade travada: um campo
+ * ocultado (ou tornado obrigatório) ao mesmo tempo não escapa da validação do layout.
+ */
+async function camposVisiveis(tx: Prisma.TransactionClient, entidadeId: bigint) {
+  if (!(await travarEntidade(tx, entidadeId, 'compartilhada'))) throw new ErroIntegridade('A entidade não existe mais.');
+
+  return tx.campos_entidade.findMany({ where: { Entidade_id: entidadeId, excluido_em: null }, select: { id: true, nome: true, obrigatorio: true } });
+}
 
 function concluir(areaId: bigint) {
   const caminho = `/dashboard/areas/${areaId}/formularios`;
@@ -80,26 +89,34 @@ export async function criarFormulario(dados: unknown): Promise<EstadoAcao> {
   if (!entidade || entidade.espacos_trabalho.Usuario_criador_id !== usuario.id)
     return { erro: 'Você não tem permissão para criar formulários nesta entidade.' };
 
-  const erroLayout = validarCamposDoLayout(linhas, entidade.campos);
-
-  if (erroLayout) return { erro: erroLayout };
-
-  const existente = await prisma.formularios.findFirst({ where: { Entidade_id: entidadeId!, nome }, select: { id: true } });
-
-  if (existente) return { erro: `Esta entidade já tem um formulário chamado "${nome}".` };
-
   try {
-    await prisma.formularios.create({
-      data: {
-        Entidade_id: entidadeId!,
-        nome,
-        descricao,
-        Usuario_criador_id: usuario.id,
-        campos_formulario: { create: montarCamposFormulario(linhas, entidade.campos) },
-      },
+    await emTransacao(async (tx) => {
+      const campos = await camposVisiveis(tx, entidadeId!);
+      const erroLayout = validarCamposDoLayout(linhas, campos);
+
+      if (erroLayout) throw new ErroIntegridade(erroLayout);
+      if (await tx.formularios.findFirst({ where: { Entidade_id: entidadeId!, nome }, select: { id: true } }))
+        throw new ErroIntegridade(`Esta entidade já tem um formulário chamado "${nome}".`);
+
+      await tx.formularios.create({
+        data: {
+          Entidade_id: entidadeId!,
+          nome,
+          descricao,
+          Usuario_criador_id: usuario.id,
+          campos_formulario: { create: montarCamposFormulario(linhas, campos) },
+        },
+      });
     });
-  } catch {
-    return { erro: 'Não foi possível criar o formulário. Tente novamente.' };
+  } catch (erro) {
+    return {
+      erro:
+        erro instanceof ErroIntegridade
+          ? erro.message
+          : conflitoDeConcorrencia(erro)
+            ? MENSAGEM_CONFLITO
+            : 'Não foi possível criar o formulário. Tente novamente.',
+    };
   }
 
   concluir(entidade.Espaco_trabalho_id);
@@ -128,24 +145,27 @@ export async function editarFormulario(formularioId: unknown, dados: unknown): P
     return { erro: 'Você não tem permissão para editar este formulário.' };
   if (resultado.data.Entidade_id !== formulario.Entidade_id.toString()) return { erro: 'A entidade de um formulário não pode ser trocada.' };
 
-  const erroLayout = validarCamposDoLayout(linhas, formulario.entidades.campos);
-
-  if (erroLayout) return { erro: erroLayout };
-
-  const existente = await prisma.formularios.findFirst({ where: { Entidade_id: formulario.Entidade_id, nome, id: { not: id } }, select: { id: true } });
-
-  if (existente) return { erro: `Esta entidade já tem um formulário chamado "${nome}".` };
-
   try {
-    await prisma.$transaction([
-      prisma.campos_formulario.deleteMany({ where: { Formulario_id: id } }),
-      prisma.formularios.update({
-        where: { id },
-        data: { nome, descricao, campos_formulario: { create: montarCamposFormulario(linhas, formulario.entidades.campos) } },
-      }),
-    ]);
-  } catch {
-    return { erro: 'Não foi possível salvar o formulário. Tente novamente.' };
+    await emTransacao(async (tx) => {
+      const campos = await camposVisiveis(tx, formulario.Entidade_id);
+      const erroLayout = validarCamposDoLayout(linhas, campos);
+
+      if (erroLayout) throw new ErroIntegridade(erroLayout);
+      if (await tx.formularios.findFirst({ where: { Entidade_id: formulario.Entidade_id, nome, id: { not: id } }, select: { id: true } }))
+        throw new ErroIntegridade(`Esta entidade já tem um formulário chamado "${nome}".`);
+
+      await tx.campos_formulario.deleteMany({ where: { Formulario_id: id } });
+      await tx.formularios.update({ where: { id }, data: { nome, descricao, campos_formulario: { create: montarCamposFormulario(linhas, campos) } } });
+    });
+  } catch (erro) {
+    return {
+      erro:
+        erro instanceof ErroIntegridade
+          ? erro.message
+          : conflitoDeConcorrencia(erro)
+            ? MENSAGEM_CONFLITO
+            : 'Não foi possível salvar o formulário. Tente novamente.',
+    };
   }
 
   concluir(formulario.entidades.Espaco_trabalho_id);

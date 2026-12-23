@@ -1,4 +1,4 @@
-import { NovaEntidadeForm } from '@/components/entidades/nova-entidade-form';
+import { EntidadeForm } from '@/components/entidades/entidade-form';
 import { PageHeader } from '@/components/page-header';
 import { papelNaArea } from '@/lib/acesso';
 import { requireSession } from '@/lib/dal';
@@ -37,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <h1 className="text-2xl font-semibold tracking-tight">Nova entidade</h1>
           <p className="text-muted-foreground text-sm">em {area.nome}</p>
         </div>
-        <NovaEntidadeForm areaId={areaId.toString()} destinos={destinos} />
+        <EntidadeForm areaId={areaId.toString()} destinos={destinos} />
       </div>
     </>
   );
